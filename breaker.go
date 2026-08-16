@@ -36,6 +36,7 @@ type Breaker struct {
 	state     string
 	failures  int
 	openedAt  time.Time
+	history   []string
 }
 
 func New(threshold int, cooldown time.Duration) (*Breaker, error) {
@@ -54,12 +55,21 @@ func NewWithClock(threshold int, cooldown time.Duration, clock Clock) (*Breaker,
 		cooldown:  cooldown,
 		clock:     clock,
 		state:     stateClosed,
+		history:   []string{stateClosed},
 	}, nil
+}
+
+func (b *Breaker) setStateLocked(state string) {
+	if b.state == state {
+		return
+	}
+	b.state = state
+	b.history = append(b.history, state)
 }
 
 func (b *Breaker) maybeHalfLocked() {
 	if b.state == stateOpen && !b.clock.Now().Before(b.openedAt.Add(b.cooldown)) {
-		b.state = stateHalf
+		b.setStateLocked(stateHalf)
 	}
 }
 
@@ -75,13 +85,13 @@ func (b *Breaker) Record(success bool) {
 	defer b.mu.Unlock()
 	b.maybeHalfLocked()
 	if success {
-		b.state = stateClosed
+		b.setStateLocked(stateClosed)
 		b.failures = 0
 		return
 	}
 	b.failures++
 	if b.failures >= b.threshold {
-		b.state = stateOpen
+		b.setStateLocked(stateOpen)
 		b.openedAt = b.clock.Now()
 	}
 }
@@ -91,4 +101,14 @@ func (b *Breaker) State() string {
 	defer b.mu.Unlock()
 	b.maybeHalfLocked()
 	return b.state
+}
+
+// History returns recent state names from oldest to newest.
+func (b *Breaker) History() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.maybeHalfLocked()
+	out := make([]string, len(b.history))
+	copy(out, b.history)
+	return out
 }
