@@ -37,6 +37,7 @@ type Breaker struct {
 	failures  int
 	openedAt  time.Time
 	history   []string
+	scratch   []string
 }
 
 func New(threshold int, cooldown time.Duration) (*Breaker, error) {
@@ -108,7 +109,12 @@ func (b *Breaker) History() []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.maybeHalfLocked()
-	out := make([]string, len(b.history))
-	copy(out, b.history)
-	return out
+	n := len(b.history)
+	if cap(b.scratch) < n {
+		b.scratch = make([]string, n)
+	} else {
+		b.scratch = b.scratch[:n]
+	}
+	copy(b.scratch, b.history)
+	return b.scratch
 }
