@@ -92,3 +92,10 @@ func (b *Breaker) State() string {
 	b.maybeHalfLocked()
 	return b.state
 }
+
+// Failures returns the consecutive failure count used for reconciliation.
+func (b *Breaker) Failures() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.failures
+}
