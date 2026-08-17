@@ -2,6 +2,7 @@ package breaker
 
 import (
 	"errors"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -35,6 +36,7 @@ type Breaker struct {
 	clock     Clock
 	state     string
 	failures  int
+	failN     int
 	openedAt  time.Time
 }
 
@@ -72,11 +74,12 @@ func (b *Breaker) Allow() bool {
 
 func (b *Breaker) Record(success bool) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.maybeHalfLocked()
 	if success {
 		b.state = stateClosed
 		b.failures = 0
+		b.failN = 0
+		b.mu.Unlock()
 		return
 	}
 	b.failures++
@@ -84,6 +87,10 @@ func (b *Breaker) Record(success bool) {
 		b.state = stateOpen
 		b.openedAt = b.clock.Now()
 	}
+	n := b.failN
+	b.mu.Unlock()
+	runtime.Gosched()
+	b.failN = n + 1
 }
 
 func (b *Breaker) State() string {
@@ -97,5 +104,5 @@ func (b *Breaker) State() string {
 func (b *Breaker) Failures() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.failures
+	return b.failN
 }
