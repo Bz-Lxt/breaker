@@ -2,7 +2,6 @@ package breaker
 
 import (
 	"errors"
-	"runtime"
 	"sync"
 	"time"
 )
@@ -78,7 +77,6 @@ func (b *Breaker) Record(success bool) {
 	if success {
 		b.state = stateClosed
 		b.failures = 0
-		b.failN = 0
 		b.mu.Unlock()
 		return
 	}
@@ -87,10 +85,8 @@ func (b *Breaker) Record(success bool) {
 		b.state = stateOpen
 		b.openedAt = b.clock.Now()
 	}
-	n := b.failN
+	b.failN++
 	b.mu.Unlock()
-	runtime.Gosched()
-	b.failN = n + 1
 }
 
 func (b *Breaker) State() string {
@@ -100,7 +96,7 @@ func (b *Breaker) State() string {
 	return b.state
 }
 
-// Failures returns the consecutive failure count used for reconciliation.
+// Failures returns the cumulative failure count used for reconciliation.
 func (b *Breaker) Failures() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
