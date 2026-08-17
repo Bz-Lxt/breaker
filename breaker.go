@@ -1,6 +1,7 @@
 package breaker
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
@@ -91,4 +92,11 @@ func (b *Breaker) State() string {
 	defer b.mu.Unlock()
 	b.maybeHalfLocked()
 	return b.state
+}
+
+func (b *Breaker) AllowContext(ctx context.Context) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	return b.Allow(), nil
 }
