@@ -95,8 +95,5 @@ func (b *Breaker) State() string {
 }
 
 func (b *Breaker) AllowContext(ctx context.Context) (bool, error) {
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
 	return b.Allow(), nil
 }
